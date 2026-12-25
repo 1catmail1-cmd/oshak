@@ -1,3 +1,30 @@
-python3 tools/textures.py <path to 26.4.1.jar>   # needs Pillow
-gradle wrapper --gradle-version 9.8.0
-./gradlew build
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.8.0 }
+      - run: unzip -o compass-everything.zip
+      - name: Textures
+        run: |
+          pip install pillow
+          cat > get.py <<'PY'
+          import json, urllib.request as u
+          def j(url): return json.load(u.urlopen(url))
+          m = j("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+          v = next(x for x in m["versions"] if x["id"] == "26.4.1")
+          u.urlretrieve(j(v["url"])["downloads"]["client"]["url"], "client.jar")
+          PY
+          python3 get.py
+          python3 compass-everything/tools/textures.py client.jar
+      - run: gradle build --stacktrace
+        working-directory: compass-everything
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compass-everything-jar
+          path: compass-everything/build/libs/*.jar
